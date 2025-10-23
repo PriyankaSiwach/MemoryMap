@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Memory‑Map of Firsts (with Map)</title>
+  <!-- Leaflet CSS/JS for the map (no API key needed) -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <style>
+    /* ====== Base Reset & Layout ====== */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: #0b1220; color: #e9edf5; display: grid; grid-template-rows: auto 1fr; gap: 16px;
+    }
+    :root {
+      --card: #131b2e; --muted: #93a3bc; --accent: #6ea8fe; --accent-2: #a184ff; --ok: #7de28a; --warn: #ffc36d;
+      --radius: 16px; --shadow: 0 8px 24px rgba(0,0,0,.25);
+    }
+    header { padding: 20px 16px; border-bottom: 1px solid rgba(255,255,255,.06); position: sticky; top: 0; background: #0b1220cc; backdrop-filter: blur(6px); z-index: 10; }
+    header h1 { margin: 0; font-size: 22px; letter-spacing: .2px; }
+    header p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+
+    main { padding: 16px; display: grid; grid-template-columns: 340px 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 900px){ main{ grid-template-columns: 1fr; } }
+
+    /* ====== Card ====== */
+    .card { background: var(--card); border: 1px solid rgba(255,255,255,.06); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .card h2 { margin: 0 0 8px; font-size: 18px; }
+    .card .content { padding: 16px; }
+
+    /* ====== Form ====== */
+    .f-group { display: grid; gap: 6px; margin-bottom: 12px; }
+    label { font-size: 13px; color: var(--muted); }
+    input, select, textarea { width: 100%; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); background: #0f172a; color: #e9edf5; padding: 10px 12px; font-size: 14px; outline: none; }
+    textarea { resize: vertical; min-height: 72px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
+    button { border: none; border-radius: 12px; padding: 10px 14px; cursor: pointer; font-weight: 600; }
+    .btn-primary { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #0b1220; }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid rgba(255,255,255,.12); }
+    .hint { font-size: 12px; color: var(--muted); }
+    .counter { font-size: 12px; color: var(--muted); text-align: right; }
+
+    /* ====== Filters & List ====== */
+    .toolbar { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; margin-bottom: 12px; }
+    .filters { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .list { display: grid; gap: 12px; }
+    .empty { color: var(--muted); text-align: center; padding: 28px; border: 1px dashed rgba(255,255,255,.12); border-radius: 14px; }
+
+    .item { background: #0e162a; border: 1px solid rgba(255,255,255,.06); border-radius: 14px; padding: 12px; display: grid; gap: 6px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+    .chip { padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.12); }
+    .moment { font-size: 15px; line-height: 1.35; }
+    .meta .dot { width: 4px; height: 4px; background: rgba(255,255,255,.4); border-radius: 50%; display: inline-block; }
+
+    .utils { display: flex; gap: 8px; margin-top: 4px; }
+    .util-btn { font-size: 12px; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.12); background: transparent; color: #e9edf5; cursor: pointer; }
+
+    .stats { font-size: 12px; color: var(--muted); }
+
+    /* ====== Map ====== */
+    #map { height: 380px; border-radius: 14px; border: 1px solid rgba(255,255,255,.08); }
+    .map-hint { margin-top: 8px; color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Memory‑Map of Firsts — Map + List</h1>
+    <p>Pin your “first‑time” moments with a one‑sentence story. Type a city & country to show a pin on the map.</p>
+  </header>
+
+  <main>
+    <!-- Add a story -->
+    <section class="card" aria-labelledby="addTitle">
+      <div class="content">
+        <h2 id="addTitle">Add a first‑time moment</h2>
+        <form id="addForm">
+          <div class="f-group">
+            <label for="sentence">Your one‑sentence story <span class="hint">(max 140 characters)</span></label>
+            <textarea id="sentence" maxlength="140" placeholder="Example: Got my first A in Data Structures after three weeks of extra practice."></textarea>
+            <div class="counter" id="charCounter">0 / 140</div>
+          </div>
+          <div class="row">
+            <div class="f-group">
+              <label for="category">Category</label>
+              <select id="category">
+                <option value="First A">First A</option>
+                <option value="First Job">First Job</option>
+                <option value="First Solo Trip">First Solo Trip</option>
+                <option value="First Internship">First Internship</option>
+                <option value="First Presentation">First Presentation</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="f-group">
+              <label for="location">City & Country <span class="hint">(e.g., Queens, USA or Jaipur, India)</span></label>
+              <input id="location" type="text" placeholder="Queens, USA" />
+            </div>
+          </div>
+          <div class="row">
+            <div class="f-group">
+              <label for="date">Date <span class="hint">(optional)</span></label>
+              <input id="date" type="date" />
+            </div>
+            <div class="f-group">
+              <label for="name">Your name <span class="hint">(optional)</span></label>
+              <input id="name" type="text" placeholder="Priyanka" />
+            </div>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn-ghost" id="resetBtn" title="Clear form">Clear</button>
+            <button type="submit" class="btn-primary">Add story</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Map -->
+    <section class="card" aria-labelledby="mapTitle">
+      <div class="content">
+        <h2 id="mapTitle" style="margin:0 0 8px">World map</h2>
+        <div id="map"></div>
+        <div class="map-hint">Pins appear for stories with a valid city/country. We use free OpenStreetMap geocoding and cache results to avoid repeated lookups.</div>
+      </div>
+    </section>
+
+    <!-- List & filters -->
+    <section class="card" aria-labelledby="listTitle">
+      <div class="content">
+        <div class="toolbar">
+          <h2 id="listTitle" style="margin:0">All stories</h2>
+          <div class="stats" id="stats"></div>
+        </div>
+        <div class="filters">
+          <select id="filterCategory" title="Filter by category">
+            <option value="all">All categories</option>
+            <option value="First A">First A</option>
+            <option value="First Job">First Job</option>
+            <option value="First Solo Trip">First Solo Trip</option>
+            <option value="First Internship">First Internship</option>
+            <option value="First Presentation">First Presentation</option>
+            <option value="Other">Other</option>
+          </select>
+          <input id="filterLocation" placeholder="Filter by location (e.g., Queens)" />
+          <input id="filterSearch" placeholder="Search text (story or name)" />
+        </div>
+
+        <div class="actions" style="justify-content:flex-start; margin:12px 0 4px;">
+          <button class="btn-ghost" id="exportBtn" title="Download your data as JSON">Export</button>
+          <label class="btn-ghost" for="importInput" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">Import <input id="importInput" type="file" accept="application/json" style="display:none" /></label>
+          <button class="btn-ghost" id="clearAllBtn" title="Delete all stories">Clear All</button>
+        </div>
+
+        <div class="list" id="list"></div>
+        <div class="empty" id="emptyState" hidden>No stories yet — be the first to add one!</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ====== Simple Store using localStorage ======
+    const STORAGE_KEY = 'memory_map_firsts_v1';
+    const GEO_KEY = 'memory_map_firsts_geo_v1';
+    const $ = sel => document.querySelector(sel);
+
+    const state = {
+      items: [],
+      filters: { category: 'all', location: '', search: '' },
+    };
+
+    const geocache = { map: {} };
+
+    function load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        state.items = raw ? JSON.parse(raw) : [];
+      } catch (e) { console.warn('Failed to read storage', e); state.items = []; }
+      try {
+        const rawG = localStorage.getItem(GEO_KEY);
+        geocache.map = rawG ? JSON.parse(rawG) : {};
+      } catch (e) { geocache.map = {}; }
+    }
+    function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items)); }
+    function saveGeo() { localStorage.setItem(GEO_KEY, JSON.stringify(geocache.map)); }
+
+    // ====== Utilities ======
+    const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+
+    // ====== Leaflet Map Setup ======
+    let map, markersLayer;
+    function initMap(){
+      map = L.map('map', { zoomControl: true, worldCopyJump: true }).setView([20,0], 2);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    async function geocodeLocation(text){
+      const key = text.trim().toLowerCase();
+      if (!key) return null;
+      if (geocache.map[key]) return geocache.map[key];
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(text)}&limit=1`;
+        const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        const data = await res.json();
+        if (Array.isArray(data) && data.length){
+          const lat = parseFloat(data[0].lat), lon = parseFloat(data[0].lon);
+          const result = { lat, lon };
+          geocache.map[key] = result; saveGeo();
+          return result;
+        }
+      } catch (e) { console.warn('Geocode failed', e); }
+      geocache.map[key] = null; saveGeo();
+      return null;
+    }
+
+    async function maybeGeocode(item){
+      if (!item.location || (item.lat && item.lon)) return; // nothing to do
+      const hit = await geocodeLocation(item.location);
+      if (hit){ item.lat = hit.lat; item.lon = hit.lon; save(); render(); }
+    }
+
+    function clearMarkers(){ markersLayer.clearLayers(); }
+    function renderMap(filtered){
+      if (!map) return;
+      clearMarkers();
+      const pts = [];
+      for (const it of filtered){
+        if (it.lat && it.lon){
+          const marker = L.marker([it.lat, it.lon]).addTo(markersLayer);
+          const when = it.date ? new Date(it.date).toLocaleDateString() : '';
+          const by = it.name ? `— ${it.name}` : '';
+          marker.bindPopup(`<strong>${it.category}</strong><br/>${it.sentence.replace(/</g,'&lt;')}<br/><small>${[it.location, when].filter(Boolean).join(' · ')} ${by}</small>`);
+          pts.push([it.lat, it.lon]);
+        } else if (it.location) {
+          // Kick off geocoding lazily
+          maybeGeocode(it);
+        }
+      }
+      if (pts.length){ map.fitBounds(pts, { padding: [20,20] }); }
+      else { map.setView([20,0], 2); }
+    }
+
+    // ====== Rendering (List) ======
+    function render(){
+      const list = $('#list');
+      list.innerHTML = '';
+
+      const filtered = state.items.filter(it => {
+        const catOk = state.filters.category === 'all' || it.category === state.filters.category;
+        const locOk = !state.filters.location || (it.location || '').toLowerCase().includes(state.filters.location.toLowerCase());
+        const q = state.filters.search.toLowerCase();
+        const searchOk = !q || (it.sentence.toLowerCase().includes(q) || (it.name||'').toLowerCase().includes(q));
+        return catOk && locOk && searchOk;
+      }).sort((a,b) => b.createdAt - a.createdAt);
+
+      $('#stats').textContent = `${filtered.length} shown · ${state.items.length} total`;
+      $('#emptyState').hidden = filtered.length !== 0;
+
+      for (const it of filtered) {
+        const card = document.createElement('div');
+        card.className = 'item';
+
+        const moment = document.createElement('div');
+        moment.className = 'moment';
+        moment.textContent = it.sentence;
+
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const pieces = [
+          it.category && `<span class="chip">${it.category}</span>`,
+          it.location && `<span>${it.location}</span>`,
+          it.date && `<span>${new Date(it.date).toLocaleDateString()}</span>`,
+          it.name && `<span>by ${it.name}</span>`
+        ].filter(Boolean).join('<span class="dot"></span>');
+        meta.innerHTML = pieces || '<span class="hint">No extra details</span>';
+
+        const utils = document.createElement('div');
+        utils.className = 'utils';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.className = 'util-btn';
+        copyBtn.textContent = 'Copy';
+        copyBtn.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(it.sentence); copyBtn.textContent = 'Copied!'; setTimeout(()=>copyBtn.textContent='Copy', 1200); } catch {}
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'util-btn';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', () => {
+          state.items = state.items.filter(x => x.id !== it.id);
+          save(); render();
+        });
+
+        utils.append(copyBtn, delBtn);
+        card.append(moment, meta, utils);
+        list.append(card);
+      }
+
+      // update the map with the same filtered set
+      renderMap(filtered);
+    }
+
+    // ====== Form Logic ======
+    const sentenceEl = $('#sentence');
+    const charCounter = $('#charCounter');
+    sentenceEl.addEventListener('input', () => {
+      const n = clamp(sentenceEl.value.length, 0, 140);
+      charCounter.textContent = `${n} / 140`;
+    });
+
+    $('#addForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const sentence = sentenceEl.value.trim();
+      const category = $('#category').value;
+      const location = $('#location').value.trim();
+      const date = $('#date').value;
+      const name = $('#name').value.trim();
+
+      if (!sentence) { alert('Please write your one‑sentence story.'); return; }
+      if (sentence.length > 140) { alert('Keep it at 140 characters or fewer.'); return; }
+
+      const item = { id: uid(), sentence, category, location, date: date || null, name, createdAt: Date.now() };
+
+      // Try to geocode before saving so the marker shows immediately
+      if (item.location){
+        const hit = await geocodeLocation(item.location);
+        if (hit){ item.lat = hit.lat; item.lon = hit.lon; }
+      }
+
+      state.items.push(item);
+      save();
+      e.target.reset();
+      charCounter.textContent = '0 / 140';
+      render();
+    });
+
+    $('#resetBtn').addEventListener('click', () => {
+      $('#addForm').reset();
+      charCounter.textContent = '0 / 140';
+    });
+
+    // ====== Filters ======
+    $('#filterCategory').addEventListener('change', (e) => { state.filters.category = e.target.value; render(); });
+    $('#filterLocation').addEventListener('input', (e) => { state.filters.location = e.target.value; render(); });
+    $('#filterSearch').addEventListener('input', (e) => { state.filters.search = e.target.value; render(); });
+
+    // ====== Export / Import / Clear ======
+    $('#exportBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state.items, null, 2)], {type: 'application/json'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'memory-map-firsts.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    $('#importInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const arr = JSON.parse(text);
+        if (!Array.isArray(arr)) throw new Error('Invalid file: expected an array');
+        for (const x of arr) { if (typeof x !== 'object' || !('sentence' in x)) throw new Error('Invalid item in file'); }
+        state.items = arr;
+        save(); render();
+      } catch (err) { alert('Import failed: ' + err.message); }
+      finally { e.target.value = ''; }
+    });
+
+    $('#clearAllBtn').addEventListener('click', () => {
+      if (confirm('Delete ALL stories? This cannot be undone.')) {
+        state.items = []; save(); render();
+      }
+    });
+
+    // ====== Boot ======
+    load();
+    initMap();
+    render();
+  </script>
+</body>
+</html>
